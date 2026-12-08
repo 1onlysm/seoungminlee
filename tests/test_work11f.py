@@ -91,14 +91,14 @@ class Work11FAndroidCsvTests(unittest.TestCase):
             self.assertEqual(1, result["missing_counts"]["put_open_interest"])
             self.assertEqual("0", result["volume_pcr"])
 
-    def test_run_attempts_all_fourteen_symbols_once_after_failures(self):
+    def test_run_attempts_only_three_priority_symbols_once_after_failures(self):
         client = SimpleNamespace(fetch_once=lambda symbol: SimpleNamespace(
             symbol=symbol, http_status=403, api_rcode=None, body=None, error_type="HTTP_ERROR", error_detail="redacted"
         ))
         with tempfile.TemporaryDirectory() as temporary, patch("work11f.revalidate.NasdaqClient", return_value=client):
             result = run(Path(temporary), delay_seconds=0)
-        self.assertEqual(list(SYMBOLS), [item["symbol"] for item in result["results"]])
-        self.assertEqual(14, sum(item["request_attempts"] for item in result["results"]))
+        self.assertEqual(["NVDA", "QQQ", "SOXX"], [item["symbol"] for item in result["results"]])
+        self.assertEqual(3, sum(item["request_attempts"] for item in result["results"]))
         self.assertTrue(all(item["validation_status"] == "API_FAILED" for item in result["results"]))
         self.assertEqual({"NVDA": False, "QQQ": False, "SOXX": False}, result["priority_csv_ready"])
 
@@ -126,7 +126,7 @@ class Work11FAndroidCsvTests(unittest.TestCase):
         self.assertEqual(list(SYMBOLS), calls)
         self.assertEqual("API_FAILED", result["results"][0]["validation_status"])
         self.assertEqual("OSError", result["results"][0]["error_type"])
-        self.assertEqual(14, sum(row["request_attempts"] for row in result["results"]))
+        self.assertEqual(3, sum(row["request_attempts"] for row in result["results"]))
 
 
 if __name__ == "__main__":

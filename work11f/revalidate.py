@@ -22,8 +22,8 @@ from options_collector.parser import extract_root, parse_payload
 from options_collector.quality import inspect_quality
 from options_collector.registry import REGISTRY, get_symbol
 
-SYMBOLS = ("SPY", "QQQ", "SOXX", "NVDA", "IWM", "IBIT", "AMD", "TSLA", "MSTR", "PLTR", "MU", "CRWV", "COIN", "MARA")
-PRIORITY = ("NVDA", "QQQ", "SOXX")
+SYMBOLS = ("NVDA", "QQQ", "SOXX")
+PRIORITY = SYMBOLS
 SCHEMA = "navi-options-import/1.0.0"
 ANDROID_FIELDS = (
     "schema_version", "underlying_symbol", "expiration", "strike", "side",
@@ -32,6 +32,42 @@ ANDROID_FIELDS = (
 )
 SOURCE_MISSING = {"", "--", "N/A", "NA", "NULL", "null"}
 ET = ZoneInfo("America/New_York")
+QUALITY_FIELDS = ("c_Volume", "p_Volume", "c_Openinterest", "p_Openinterest")
+
+
+def read_quality_schema(quality: object, contract_count: int) -> dict[str, object]:
+    """Validate and adapt the WORK 04-R quality object without guessing defaults."""
+    if not isinstance(quality, dict):
+        raise ValueError("QUALITY_SCHEMA_MISMATCH:root")
+    integrity = quality.get("parser_integrity")
+    if not isinstance(integrity, dict):
+        raise ValueError("QUALITY_SCHEMA_MISMATCH:parser_integrity")
+    scope_match = integrity.get("totalRecord_matches_expected_scope")
+    if scope_match is not None and type(scope_match) is not bool:
+        raise ValueError("QUALITY_SCHEMA_MISMATCH:totalRecord_matches_expected_scope")
+    fields = quality.get("volume_oi")
+    if not isinstance(fields, dict):
+        raise ValueError("QUALITY_SCHEMA_MISMATCH:volume_oi")
+    adapted: dict[str, object] = {}
+    for name in QUALITY_FIELDS:
+        metric = fields.get(name)
+        if not isinstance(metric, dict):
+            raise ValueError(f"QUALITY_SCHEMA_MISMATCH:volume_oi.{name}")
+        count = metric.get("contract_count")
+        missing = metric.get("missing_or_unobserved_count")
+        rate = metric.get("observation_rate")
+        if isinstance(count, bool) or not isinstance(count, int) or count != contract_count:
+            raise ValueError(f"QUALITY_SCHEMA_MISMATCH:volume_oi.{name}.contract_count")
+        if isinstance(missing, bool) or not isinstance(missing, int) or not 0 <= missing <= contract_count:
+            raise ValueError(f"QUALITY_SCHEMA_MISMATCH:volume_oi.{name}.missing_or_unobserved_count")
+        if rate is not None and (isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0 <= rate <= 1):
+            raise ValueError(f"QUALITY_SCHEMA_MISMATCH:volume_oi.{name}.observation_rate")
+        if rate is not None and abs(rate - ((contract_count - missing) / contract_count if contract_count else 0.0)) > 1e-12:
+            raise ValueError(f"QUALITY_SCHEMA_MISMATCH:volume_oi.{name}.observation_rate_inconsistent")
+        adapted[name] = {"contract_count": count, "missing_or_unobserved_count": missing,
+                         "observation_rate": rate, "observed_count": count - missing}
+    return {"parser_integrity": integrity, "totalRecord_matches_expected_scope": scope_match,
+            "volume_oi": adapted}
 
 
 def iso_expiration(value: object) -> str:
@@ -74,10 +110,16 @@ def make_android_records(symbol: str, parsed) -> tuple[list[dict[str, str]], dic
             ("PUT", "p_Option", "p_Volume", "p_Openinterest"),
         ):
             raw_option = clean_source(source.get(option_key))
+            if not raw_option:
+                # Do not turn a paired-table placeholder into a fictional contract.
+                raise ValueError(f"CONTRACT_IDENTITY_UNAVAILABLE:{side}")
             side_root = extract_root({option_key: raw_option}) if raw_option else None
             if not side_root:
                 side_root = source.get("_root")
             root = clean_source(side_root)
+            option_side = re.search(r"\d{6}([CP])\d{8}$", raw_option.replace(" ", ""), re.IGNORECASE)
+            if option_side is None or option_side.group(1).upper() != side[0]:
+                raise ValueError(f"CONTRACT_SIDE_IDENTITY_MISMATCH:{side}")
             record = {
                 "schema_version": SCHEMA,
                 "underlying_symbol": symbol,
@@ -160,7 +202,8 @@ def run(output: Path, delay_seconds: float = 2.0) -> dict[str, object]:
             matrix.append({"symbol": symbol, "validation_status": "NOT_EXECUTED", "reason": "SYMBOL_NOT_REGISTERED"})
             continue
         item = get_symbol(symbol)
-        collected_utc = datetime.now(timezone.utc).isoformat()
+        request_started = datetime.now(timezone.utc)
+        collected_utc = request_started.isoformat()
         try:
             result = client.fetch_once(symbol)  # Exactly one request; no retry or redirect.
         except Exception as exc:
@@ -169,6 +212,8 @@ def run(output: Path, delay_seconds: float = 2.0) -> dict[str, object]:
                 "provider": "Nasdaq quote option-chain endpoint",
                 "requested_endpoint": BASE.format(symbol=symbol, assetclass=item.assetclass),
                 "http_status": None, "api_rcode": None, "request_attempts": 1,
+                "request_started_at_utc": collected_utc,
+                "request_completed_at_utc": datetime.now(timezone.utc).isoformat(),
                 "collected_at_utc": collected_utc,
                 "collected_at_et": datetime.fromisoformat(collected_utc).astimezone(ET).isoformat(),
                 "market_session_date": "SESSION_DATE_UNAVAILABLE",
@@ -180,6 +225,8 @@ def run(output: Path, delay_seconds: float = 2.0) -> dict[str, object]:
             if index + 1 < len(SYMBOLS) and delay_seconds > 0:
                 time.sleep(delay_seconds)
             continue
+        request_completed = datetime.now(timezone.utc)
+        collected_utc = request_completed.isoformat()
         row: dict[str, object] = {
             "symbol": symbol,
             "assetclass": item.assetclass,
@@ -188,6 +235,8 @@ def run(output: Path, delay_seconds: float = 2.0) -> dict[str, object]:
             "http_status": result.http_status,
             "api_rcode": result.api_rcode,
             "request_attempts": 1,
+            "request_started_at_utc": request_started.isoformat(),
+            "request_completed_at_utc": request_completed.isoformat(),
             "collected_at_utc": collected_utc,
             "collected_at_et": datetime.fromisoformat(collected_utc).astimezone(ET).isoformat(),
             "market_session_date": "SESSION_DATE_UNAVAILABLE",
@@ -208,18 +257,20 @@ def run(output: Path, delay_seconds: float = 2.0) -> dict[str, object]:
                 response_symbol = data.get("symbol")
                 records, duplicate_info = make_android_records(symbol, parsed)
                 android_check = android_contract_check(symbol, records)
-                api_status = "API_VERIFIED" if parsed.schema_ok and quality.get("total_record_matches") is True else "API_PARTIAL"
+                quality_view = read_quality_schema(quality, len(parsed.rows))
+                scope_match = quality_view["totalRecord_matches_expected_scope"]
+                api_status = "API_VERIFIED" if parsed.schema_ok and scope_match is True else "API_PARTIAL"
                 pair_rows = len(parsed.rows)
                 expiry_set = sorted({record["expiration"] for record in records})
                 root_counts = Counter(record["root"] or "ROOT_UNAVAILABLE" for record in records)
                 field_coverage = {
-                    name: round(100 * (1 - value["missing_count"] / pair_rows), 4) if pair_rows else None
-                    for name, value in quality["volume_oi"].items()
+                    name: round(100 * value["observation_rate"], 4) if value["observation_rate"] is not None else None
+                    for name, value in quality_view["volume_oi"].items()
                 }
-                if response_symbol and str(response_symbol).lstrip("$").upper() != symbol:
+                if not response_symbol or str(response_symbol).lstrip("$").upper() != symbol:
                     api_status = "API_PARTIAL"
                     android_check["compatible"] = False
-                    android_check["issues"] = sorted(set(android_check["issues"]) | {"RESPONSE_SYMBOL_MISMATCH"})
+                    android_check["issues"] = sorted(set(android_check["issues"]) | {"RESPONSE_SYMBOL_MISMATCH_OR_UNAVAILABLE"})
                 if not android_check["compatible"]:
                     api_status = "API_PARTIAL"
                 row.update({
@@ -233,31 +284,38 @@ def run(output: Path, delay_seconds: float = 2.0) -> dict[str, object]:
                     "expiration_count": len(expiry_set),
                     "expirations": expiry_set,
                     "reported_total_record": parsed.total_record,
-                    "pagination_complete": quality.get("total_record_matches") is True,
+                    "response_option_chain_timestamp": parsed.option_chain_timestamp or "UNAVAILABLE",
+                    "response_scope_count_match": scope_match,
+                    "pagination_complete": "UNVERIFIED_NO_PAGINATION_METADATA",
                     "parser_issues": parsed.issues,
                     "root_counts": dict(root_counts),
-                    "missing_volume_call": quality["volume_oi"]["c_Volume"]["missing_count"],
-                    "missing_volume_put": quality["volume_oi"]["p_Volume"]["missing_count"],
-                    "missing_oi_call": quality["volume_oi"]["c_Openinterest"]["missing_count"],
-                    "missing_oi_put": quality["volume_oi"]["p_Openinterest"]["missing_count"],
-                    "field_quality": quality["volume_oi"],
+                    "missing_volume_call": quality_view["volume_oi"]["c_Volume"]["missing_or_unobserved_count"],
+                    "missing_volume_put": quality_view["volume_oi"]["p_Volume"]["missing_or_unobserved_count"],
+                    "missing_oi_call": quality_view["volume_oi"]["c_Openinterest"]["missing_or_unobserved_count"],
+                    "missing_oi_put": quality_view["volume_oi"]["p_Openinterest"]["missing_or_unobserved_count"],
+                    "field_quality": quality_view["volume_oi"],
                     "field_coverage_percent": field_coverage,
                     "partial_reasons": sorted(set(parsed.issues + android_check["issues"])),
                     "duplicate_audit": duplicate_info,
                     "android_csv_contract": android_check,
-                    "data_quality": "QUALITY_LIMITED" if any(quality["volume_oi"][f]["missing_count"] for f in quality["volume_oi"]) else "COMPLETE_OBSERVED_FIELDS",
+                    "data_quality": "QUALITY_LIMITED" if any(quality_view["volume_oi"][f]["missing_or_unobserved_count"] for f in QUALITY_FIELDS) else "COMPLETE_OBSERVED_FIELDS",
+                    "quality_source_fields": {"missing": "missing_or_unobserved_count", "coverage": "observation_rate", "scope_match": "parser_integrity.totalRecord_matches_expected_scope"},
                 })
                 if symbol in PRIORITY and api_status == "API_VERIFIED" and android_check["compatible"]:
-                    csv_path = output / f"{symbol}_options_chain.csv"
+                    csv_path = output / f"NAVI_{symbol}_OPTIONS_PROVISIONAL.csv"
                     write_android_csv(csv_path, records)
                     csv_bytes = csv_path.read_bytes()
                     row["csv_file"] = csv_path.name
                     row["csv_bytes"] = len(csv_bytes)
                     row["csv_sha256"] = hashlib.sha256(csv_bytes).hexdigest()
                 matrix.append(row)
-            except Exception as exc:
-                # Error type/code only; never print or persist raw response content.
-                row.update({"validation_status": "API_PARTIAL", "response_valid": True, "pagination_complete": False, "reason": str(exc)[:80]})
+            except (ValueError, KeyError, TypeError) as exc:
+                # Only explicit conversion/schema failures are categorized; raw payloads are never logged.
+                reason = str(exc)
+                if not re.fullmatch(r"[A-Z0-9_:.-]{1,120}", reason):
+                    reason = "CONVERSION_SCHEMA_FAILURE"
+                row.update({"validation_status": "API_PARTIAL", "response_valid": True,
+                            "pagination_complete": "UNVERIFIED_NO_PAGINATION_METADATA", "reason": reason})
                 matrix.append(row)
         if index + 1 < len(SYMBOLS) and delay_seconds > 0:
             time.sleep(delay_seconds)
@@ -268,14 +326,14 @@ def run(output: Path, delay_seconds: float = 2.0) -> dict[str, object]:
         "endpoint_template": BASE,
         "authentication": "unauthenticated public endpoint; no secrets used",
         "symbols_requested": list(SYMBOLS),
-        "request_policy": "one sequential request per symbol; no retries; no redirects; 2s default spacing",
+        "request_policy": "one sequential request per target symbol; no retries; no redirects; 2s default spacing",
         "rate_limit_note": "provider limit not declared in source; 429 is recorded and not retried",
         "collection_started_at_utc": matrix[0].get("collected_at_utc") if matrix else None,
         "market_session_date": "SESSION_DATE_UNAVAILABLE",
         "option_chain_asof_timestamp": "UNAVAILABLE",
         "eod_status": "EOD_UNVERIFIED",
         "results": matrix,
-        "priority_csv_ready": {symbol: (output / f"{symbol}_options_chain.csv").exists() for symbol in PRIORITY},
+        "priority_csv_ready": {symbol: (output / f"NAVI_{symbol}_OPTIONS_PROVISIONAL.csv").exists() for symbol in PRIORITY},
     }
     (output / "api-validation-matrix.json").write_text(json.dumps(results, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return results

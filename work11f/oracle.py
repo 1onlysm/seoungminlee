@@ -111,7 +111,7 @@ def analyze_csv(path: Path):
 def write_reports(output: Path):
     reports = {}
     for symbol in ("NVDA", "QQQ", "SOXX"):
-        source = output / f"{symbol}_options_chain.csv"
+        source = output / f"NAVI_{symbol}_OPTIONS_PROVISIONAL.csv"
         if source.exists():
             reports[symbol] = analyze_csv(source)
     target = output / "independent-oracle.json"
