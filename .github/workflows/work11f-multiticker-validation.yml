@@ -1,0 +1,92 @@
+name: NAVI OPTIONS LAB WORK 11-F multi-ticker validation
+
+on:
+  push:
+    branches:
+      - work11f-multiticker-collector-validation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work11f-multiticker-collector-validation
+  cancel-in-progress: false
+
+jobs:
+  validate-and-collect:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work11f-multiticker-collector-validation'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact isolated collector source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify commit, ancestry, and isolated diff
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$GITHUB_SHA" || { echo "CHECKOUT_HEAD_MISMATCH expected=$GITHUB_SHA actual=$actual"; exit 1; }
+          baseline="42b75561985e7bb66ab582c62904768ea24f3b56"
+          git cat-file -e "$baseline^{commit}" 2>/dev/null || { echo "COLLECTOR_BASELINE_MISSING expected=$baseline"; exit 1; }
+          git merge-base --is-ancestor "$baseline" "$actual" || { echo "COLLECTOR_BASELINE_NOT_ANCESTOR"; exit 1; }
+          test "$GITHUB_REF" = "refs/heads/work11f-multiticker-collector-validation"
+          allowed=(".github/workflows/work11f-multiticker-validation.yml" "work11f/__init__.py" "work11f/revalidate.py" "work11f/oracle.py" "tests/test_work11f.py")
+          while IFS= read -r path; do
+            [[ -z "$path" ]] && continue
+            found=0; for item in "${allowed[@]}"; do [[ "$path" == "$item" ]] && found=1; done
+            [[ "$found" == 1 ]] || { echo "UNEXPECTED_COLLECTOR_CHANGE path=$path"; exit 1; }
+          done < <(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")
+          mkdir -p work11f-output
+          echo "SOURCE_COMMIT=$actual" > work11f-output/source-commit.txt
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run existing and WORK 11-F offline regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q options_collector work11f tests
+          python -m unittest discover -s tests -v 2>&1 | tee work11f-output/offline-tests.log
+          grep -Eq '^Ran 48 tests in ' work11f-output/offline-tests.log
+          grep -Eq '^OK$' work11f-output/offline-tests.log
+
+      - name: Revalidate all 14 tickers once each
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m work11f.revalidate --output work11f-output --delay-seconds 2 2>&1 | tee work11f-output/live-run-summary.log
+          python -m work11f.oracle --output work11f-output 2>&1 | tee work11f-output/independent-oracle.log
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("work11f-output")
+          data = json.loads((root / "api-validation-matrix.json").read_text())
+          expected = ["SPY", "QQQ", "SOXX", "NVDA", "IWM", "IBIT", "AMD", "TSLA", "MSTR", "PLTR", "MU", "CRWV", "COIN", "MARA"]
+          results = data.get("results", [])
+          assert [row.get("symbol") for row in results] == expected, "SYMBOL_MATRIX_INCOMPLETE"
+          assert all(row.get("request_attempts") == 1 for row in results if row.get("validation_status") != "NOT_EXECUTED"), "REQUEST_COUNT_INVALID"
+          for symbol in ("NVDA", "QQQ", "SOXX"):
+              item = next(row for row in results if row["symbol"] == symbol)
+              csv_path = root / f"{symbol}_options_chain.csv"
+              assert csv_path.exists() == bool(data["priority_csv_ready"][symbol]), f"CSV_READY_MISMATCH:{symbol}"
+              if csv_path.exists():
+                  assert item["validation_status"] == "API_VERIFIED", f"CSV_WITH_UNVERIFIED_API:{symbol}"
+          print("WORK11F_MATRIX_COMPLETE=14; PRIORITY_CSV_FILES=" + ",".join(f"{s}:{data['priority_csv_ready'][s]}" for s in ("NVDA", "QQQ", "SOXX")))
+          PY
+          find work11f-output -maxdepth 1 -type f -name '*_options_chain.csv' -print0 | xargs -0 -r sha256sum | tee work11f-output/csv-sha256.txt
+
+      - name: Upload validation matrix, oracle reports, and available CSVs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NAVI_OPTIONS_LAB_WORK11F_REAL_CSV_RESULTS
+          path: work11f-output/
+          if-no-files-found: warn
+          retention-days: 1
