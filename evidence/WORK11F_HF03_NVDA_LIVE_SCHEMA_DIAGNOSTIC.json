@@ -1,0 +1,145 @@
+{
+  "api_rcode": 200,
+  "call_put_structure": {
+    "call_option": {
+      "missing_or_empty_count": 2390,
+      "path": "$.data.table.rows[*].c_Option",
+      "present_count": 0,
+      "types": {
+        "null": 2390
+      }
+    },
+    "drilldownurl": {
+      "path": "$.data.table.rows[*].drillDownURL",
+      "present_count": 2390,
+      "route_count_by_side": {
+        "CALL": 2390,
+        "PUT": 0
+      },
+      "types": {
+        "string": 2390
+      }
+    },
+    "put_option": {
+      "missing_or_empty_count": 2390,
+      "path": "$.data.table.rows[*].p_Option",
+      "present_count": 0,
+      "types": {
+        "null": 2390
+      }
+    }
+  },
+  "contract_array_location": "$.data.table.rows",
+  "contract_counts": {
+    "contract_like_rows": 2390,
+    "converted_rows": null,
+    "source_row_objects": 2416
+  },
+  "conversion_error_category": "RESPONSE_TICKER_MISMATCH_OR_UNAVAILABLE",
+  "conversion_result": "BLOCKED_PRECONDITION",
+  "diagnostic_timestamp_utc": "2026-12-09T08:21:10.907533+00:00",
+  "endpoint_template": "https://api.nasdaq.com/api/quote/{symbol}/option-chain?assetclass={assetclass}&limit=20000&fromdate=all",
+  "eod_metadata_field_paths": [],
+  "eod_verdict": "EOD_UNVERIFIED",
+  "evidence_source": "LIVE_RESPONSE_DERIVED",
+  "expiration_field_paths": [
+    {
+      "path": "$.data.table.headers.expiryDate",
+      "type": "string"
+    },
+    {
+      "path": "$.data.table.rows[*].expiryDate",
+      "type": "null"
+    },
+    {
+      "path": "$.data.table.rows[*].expiryDate",
+      "type": "string"
+    },
+    {
+      "path": "$.data.table.rows[*].expirygroup",
+      "type": "string"
+    }
+  ],
+  "http_status": 200,
+  "identity_examples": {
+    "CALL": [
+      {
+        "path": "$.data.table.rows[1].drillDownURL",
+        "type": "string",
+        "value": "nvda--261209c00070000"
+      },
+      {
+        "path": "$.data.table.rows[2].drillDownURL",
+        "type": "string",
+        "value": "nvda--261209c00075000"
+      }
+    ],
+    "PUT": []
+  },
+  "identity_field_paths": [
+    {
+      "path": "$.data.table.rows[*].drillDownURL",
+      "present_count": 2416,
+      "side": "UNCLASSIFIED",
+      "types": {
+        "null": 26,
+        "string": 2390
+      }
+    }
+  ],
+  "live_request_attempted": true,
+  "pagination_field_paths": [
+    {
+      "path": "$.data.totalRecord",
+      "type": "number"
+    }
+  ],
+  "pagination_verdict": "PAGINATION_METADATA_PRESENT_BUT_COMPLETENESS_UNVERIFIED",
+  "parser_error_category": null,
+  "parser_result": "NOT_RUN",
+  "provider": "Nasdaq quote option-chain endpoint",
+  "redaction": {
+    "arbitrary_market_values_saved": false,
+    "headers_or_credentials_saved": false,
+    "identifier_examples_limit_per_side": 2,
+    "raw_response_saved": false,
+    "unrelated_field_values_saved": false
+  },
+  "report_name": "WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC.json",
+  "request_attempts": 1,
+  "request_completed_utc": "2026-12-09T08:21:10.907533+00:00",
+  "request_started_utc": "2026-12-09T08:20:27.413357+00:00",
+  "response_key_paths": [
+    "$.data",
+    "$.message",
+    "$.status"
+  ],
+  "response_parse_status": "VALID_JSON",
+  "response_ticker_status": "MISSING",
+  "root_ticker_field_paths": [],
+  "session_date_field_paths": [],
+  "session_date_verdict": "SESSION_DATE_UNAVAILABLE",
+  "source_repository_commit": "39a223b8ce1437b7d4a813faed87dd96c3bda446",
+  "strike_field_paths": [
+    {
+      "path": "$.data.table.headers.strike",
+      "type": "string"
+    },
+    {
+      "path": "$.data.table.rows[*].strike",
+      "type": "null"
+    },
+    {
+      "path": "$.data.table.rows[*].strike",
+      "type": "string"
+    }
+  ],
+  "symbol_requested": "NVDA",
+  "timestamp_field_paths": [
+    {
+      "path": "$.data.table.asOf",
+      "type": "null"
+    }
+  ],
+  "transport_error_type": null
+}

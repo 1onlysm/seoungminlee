@@ -1,0 +1,71 @@
+name: NAVI WORK 11-F HF04 offline paired-row validation
+
+on:
+  push:
+    branches:
+      - work11f-hf04-put-structure-recovery
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work11f-hf04-offline-validation
+  cancel-in-progress: false
+
+jobs:
+  offline-validation:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work11f-hf04-put-structure-recovery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact HF04 source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify commit and offline-only scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          ! grep -Eq 'live-nvda|NasdaqClient\(|fetch_once\(' .github/workflows/work11f-hf04-offline-validation.yml
+          mkdir -p hf04-output
+          printf 'COMMIT=%s\nLIVE_API_REQUEST_COUNT=0\n' "$GITHUB_SHA" > hf04-output/source-scope.txt
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and run network-isolated tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q options_collector work11f tests | tee hf04-output/compile.log
+          set +e
+          python -m work11f.offline_runner --report hf04-output/WORK11F_HF04_OFFLINE_TEST_REPORT.json 2>&1 | tee hf04-output/offline-tests.log
+          test_status=${PIPESTATUS[0]}
+          set -e
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report=json.loads(Path('hf04-output/WORK11F_HF04_OFFLINE_TEST_REPORT.json').read_text())
+          assert report['test_discovery_valid'] is True
+          assert report['offline_tests_pass'] is True
+          assert report['skipped'] == 0
+          assert report['unexecuted_test_ids'] == []
+          assert report['unexpected_live_requests'] == 0
+          assert 'test_work11f_hf04_paired_rows' in report['discovered_modules']
+          print(f"TESTS={report['tests_executed']} PASSED={report['passed']} FAILED={report['failed']} SKIPPED={report['skipped']}")
+          print('OFFLINE_UNEXPECTED_LIVE_REQUESTS=0')
+          PY
+          test "$test_status" -eq 0
+          cp WORK11F_HF04_PUT_STRUCTURE_REPORT.json hf04-output/
+          cp WORK11F_HF04_FINDINGS.md hf04-output/
+          cp evidence/WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC.json hf04-output/
+      - name: Upload offline evidence even when validation fails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WORK11F_HF04_OFFLINE_EVIDENCE
+          path: hf04-output/
+          if-no-files-found: warn
+          retention-days: 14

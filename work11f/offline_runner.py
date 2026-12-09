@@ -51,6 +51,7 @@ REQUIRED_MODULES = (
     "test_foundation", "test_live_provisional", "test_provisional_analytics",
     "test_provisional_pipeline", "test_work11f", "test_work11f_hf01",
     "test_work11f_hf02_diagnostic", "test_work11f_hf03",
+    "test_work11f_hf04_paired_rows",
 )
 REQUIRED_TESTS = (
     "test_work11f_hf01.Work11FHF01SchemaTests.test_verified_call_route_slug_is_preserved_as_provider_identifier",
@@ -60,6 +61,10 @@ REQUIRED_TESTS = (
     "test_work11f_hf03.Work11FHF03Tests.test_fixture_sanitization_and_source_label",
     "test_work11f_hf03.Work11FHF03Tests.test_fixture_dry_run_writes_nonempty_valid_json_and_survives_failure",
     "test_work11f_hf03.Work11FHF03Tests.test_put_route_slug_is_accepted_only_for_put_and_exact_components",
+    "test_work11f_hf04_paired_rows.Work11FHF04PairedRowTests.test_one_source_strike_row_expands_into_distinct_call_and_put",
+    "test_work11f_hf04_paired_rows.Work11FHF04PairedRowTests.test_call_route_does_not_masquerade_as_put_identity",
+    "test_work11f_hf04_paired_rows.Work11FHF04PairedRowTests.test_null_values_are_not_replaced_with_zero",
+    "test_work11f_hf04_paired_rows.Work11FHF04PairedRowTests.test_source_row_retains_both_side_fields_even_when_option_ids_are_null",
 )
 
 
