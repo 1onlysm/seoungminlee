@@ -130,6 +130,23 @@ class Work11FHF01SchemaTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "CONTRACT_IDENTITY_UNAVAILABLE:PUT"):
             make_android_records("NVDA", parsed)
 
+    def test_verified_call_route_slug_is_preserved_as_provider_identifier(self):
+        body = response(); root = json.loads(body); root["data"]["table"]["rows"][1]["c_Option"] = "--"
+        parsed = parse_payload(json.dumps(root), get_symbol("NVDA"))
+        records, audit = make_android_records("NVDA", parsed)
+        call = next(row for row in records if row["side"] == "CALL")
+        self.assertEqual("nvda--261218c00180000", call["contract_identifier"])
+        self.assertEqual("", call["option_symbol"])
+        self.assertEqual(1, audit["provider_route_identifiers_used"])
+
+    def test_route_identity_components_must_match_expiration_strike_and_side(self):
+        body = response(); root = json.loads(body)
+        root["data"]["table"]["rows"][1]["c_Option"] = "--"
+        root["data"]["table"]["rows"][1]["drillDownURL"] = "/option-chain/nvda--261219c00180000"
+        parsed = parse_payload(json.dumps(root), get_symbol("NVDA"))
+        with self.assertRaisesRegex(ValueError, "CONTRACT_IDENTITY_UNAVAILABLE:CALL"):
+            make_android_records("NVDA", parsed)
+
     def test_output_csv_matches_android_headers_and_utf8(self):
         parsed = parse_payload(response(), get_symbol("NVDA")); records, _ = make_android_records("NVDA", parsed)
         with tempfile.TemporaryDirectory() as d:
