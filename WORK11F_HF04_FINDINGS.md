@@ -37,3 +37,7 @@ HF03의 [`work11f/revalidate.py`](https://github.com/1onlysm/seoungminlee/blob/b
 ## 다음 단계
 
 새 API 요청 없이 진행할 수 있는 최선의 다음 조치는 WORK 04-R의 기존 raw snapshot artifact 또는 Nasdaq 응답 fixture에서 해당 NVDA strike 행의 허용된 네 필드 존재 여부와 PUT별 식별 필드를 확보하는 것입니다. HF03 진단 아티팩트만으로는 그것을 복구할 수 없습니다. 새 수집이 필요해지면 별도 승인 후, 원본을 저장하지 않으면서 c/p 필드 presence/type 및 side mapping만 허용목록으로 캡처해야 합니다.
+
+## CI 실행 및 저장소 트리 복구
+
+허용된 Actions 1회(run [48263287286](https://github.com/1onlysm/seoungminlee/actions/runs/48263287286))는 실패했습니다. 원인은 테스트 assertion이 아니라 첫 HF04 커밋의 tree가 HF03 원본 tree를 상속하지 않아 checkout에 `options_collector/`가 없었던 것입니다. 로그는 `Can't list 'options_collector'`와 `ModuleNotFoundError: No module named 'options_collector'`를 기록합니다. 아티팩트 업로드 단계는 완료됐습니다. 기준 tree를 복구한 후속 커밋은 로컬에서 89개 테스트를 통과했지만 Actions 재실행은 한도 때문에 하지 않았고, 따라서 최종 커밋의 CI 검증은 미완료입니다.

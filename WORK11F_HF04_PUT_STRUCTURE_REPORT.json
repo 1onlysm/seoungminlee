@@ -1,81 +1,36 @@
 {
-  "project": "NAVI OPTIONS LAB WORK 11-F HF04",
-  "source_branch": "work11f-hf03-real-schema-capture",
-  "source_commit": "bfaa8b06187c33d0df45b4788506cbe01bffceac",
-  "original_parser_base_commit": "42b75561985e7bb66ab582c62904768ea24f3b56",
-  "isolated_branch": "work11f-hf04-put-structure-recovery",
-  "hf03_actions_run": 48259900726,
-  "hf03_artifact": {
-    "artifact_id": 16262501771,
-    "artifact_name": "WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC",
-    "artifact_sha256": "3ee36999075aa93ff55b5a5a27e86e66ee83ca0200f350517a2a7c9d911e521f",
-    "diagnostic_path_in_zip": "live/WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC.json",
-    "diagnostic_sha256": "3db55346115dea543e9aaba4e1f79affb447daf3b4644c6e3f5b963f4eeaa40e",
-    "artifact_retrieved_and_hash_verified": true,
-    "evidence_source": "LIVE_RESPONSE_DERIVED",
-    "raw_response_preserved": false
+  "actions_validation": {
+    "authorization_limit": "one run consumed; no rerun",
+    "conclusion": "failure",
+    "exact_cause": "HF04 commit tree was created without the HF03 base tree, so checkout contained the added files but not options_collector; CI log reports Can't list options_collector and ModuleNotFoundError.",
+    "failure_stage": "checkout source tree / module discovery",
+    "final_corrected_source_commit_ci_tested": false,
+    "run_id": 48263287286,
+    "tested_commit": "ee129d423fbb7d2567bc4c1c6e8d70b70d43f18f",
+    "url": "https://github.com/1onlysm/seoungminlee/actions/runs/48263287286",
+    "workflow_artifact_upload": "step completed successfully"
   },
-  "live_api_request_count_hf04": 0,
-  "hf03_live_observations": {
-    "http_status": 200,
-    "api_rcode": 200,
-    "response_parse_status": "VALID_JSON",
-    "requested_symbol": "NVDA",
-    "response_symbol_field": "MISSING",
-    "contract_array_location": "$.data.table.rows",
-    "source_row_objects": 2416,
-    "rows_with_strike_and_contract_shape": 2390,
-    "c_Option": {"present_count": 0, "null_count": 2390},
-    "p_Option": {"present_count": 0, "null_count": 2390},
-    "drillDownURL": {"string_count": 2390, "null_count": 26, "recognized_route_side_counts": {"CALL": 2390, "PUT": 0}},
-    "expiration_paths": ["$.data.table.headers.expiryDate", "$.data.table.rows[*].expiryDate", "$.data.table.rows[*].expirygroup"],
-    "strike_paths": ["$.data.table.headers.strike", "$.data.table.rows[*].strike"],
-    "pagination": "$.data.totalRecord present; completeness unverified",
-    "session_date": "SESSION_DATE_UNAVAILABLE",
-    "eod": "EOD_UNVERIFIED",
-    "live_side_specific_volume_and_oi_presence": "NOT_CAPTURED_IN_HF03_DIAGNOSTIC",
-    "redaction": {
-      "raw_response_saved": false,
-      "credentials_saved": false,
-      "arbitrary_market_values_saved": false,
-      "unrelated_field_values_saved": false
-    }
+  "android_protection": {
+    "apk_built": false,
+    "galaxy_test_performed": false,
+    "modified": false,
+    "repository": "1onlysm/navi-android-apk-build",
+    "stable_commit": "3fcd6e89ff1f55ce276248dadd3568f88110a842"
   },
-  "work04r_parser_contract_source_derived": {
-    "parser_file": "options_collector/parser.py",
-    "parser_commit": "42b75561985e7bb66ab582c62904768ea24f3b56",
-    "parser_blob_sha": "541a68bd9f9f42f70f5b478f3f660e7cdf5027dc",
-    "parser_lines": "43-76",
-    "description": "Each strike-bearing object is copied as one parsed row; source c_Option/p_Option and c_Volume/p_Volume/c_Openinterest/p_Openinterest fields are retained together. Expiration group is assigned to the row.",
-    "snapshot_file": "options_collector/snapshot.py",
-    "snapshot_blob_sha": "10ce3c2e0eecd9443e89a9be5fd04514fa02fdd3",
-    "snapshot_lines": "7,41-45",
-    "quality_file": "options_collector/quality.py",
-    "quality_blob_sha": "448023504d732bfe1c30d4527275dc71b7b6daf5",
-    "quality_lines": "9-12,38-62,79-82",
-    "description_quality": "The four c_/p_ side metrics are counted independently over parsed strike rows; missing values remain distinct from explicit zero.",
-    "work04r_source_model": "PAIRED_STRIKE_ROW_WITH_SIDE_SPECIFIC_FIELDS"
-  },
-  "work11f_converter_source_derived": {
-    "file": "work11f/revalidate.py",
-    "source_commit": "bfaa8b06187c33d0df45b4788506cbe01bffceac",
-    "lines": "126-188",
-    "behavior": "Expands each paired strike row into CALL and PUT records by reading c_Option/c_Volume/c_Openinterest and p_Option/p_Volume/p_Openinterest separately. Missing identity falls back only to a route whose encoded ticker/date/side/strike all match.",
-    "diagnosis": "A single CALL drillDownURL cannot satisfy PUT route validation; absent p_Option therefore raises CONTRACT_IDENTITY_UNAVAILABLE:PUT.",
-    "converter_modified": false
-  },
+  "corrected_tree_commit_note": "Follow-up restores the exact HF03 tree and overlays only HF04 files; local suite passed, but no second Actions run was authorized.",
+  "decision": "SOURCE_PAIRED_ROW_MODEL_VERIFIED; LIVE_PUT_OBSERVATION_MAPPING_INCOMPLETE; DO_NOT_EXPORT_FULL_NVDA_CSV",
   "findings": {
-    "paired_row_structure_verified": true,
-    "paired_row_evidence_scope": "WORK 04-R parser/snapshot/quality source contract and offline fixtures; not independently confirmed from preserved HF03 raw payload",
-    "put_observation_mapping_verified": true,
-    "put_observation_mapping_scope": "Source contract maps p_* fields to PUT; HF03 diagnostic did not capture actual live p_* field presence or values",
-    "put_native_identifier_available": "NO_IN_CAPTURED_FIELDS; OTHER_PROVIDER_IDENTITY_NOT_EXCLUDED",
-    "drillDownURL_interpretation": "Row-level route identifier encodes CALL in every recognized HF03 example; not valid evidence of a PUT identifier",
     "composite_analytical_identity_eligible": "CONDITIONAL_ONLY",
     "composite_identity_condition": "Within a verified source row and requested ticker scope, expiration + strike + side label can key an analytical observation if the row's side-specific p_* observation is actually present and root/adjusted-contract ambiguity is excluded. It is not a provider contract symbol or OCC symbol.",
     "composite_identity_used_for_export": false,
+    "drillDownURL_interpretation": "Row-level route identifier encodes CALL in every recognized HF03 example; not valid evidence of a PUT identifier",
     "full_live_put_mapping_verified": false,
     "nvda_full_csv_ready": false,
+    "paired_row_evidence_scope": "WORK 04-R parser/snapshot/quality source contract and offline fixtures; not independently confirmed from preserved HF03 raw payload",
+    "paired_row_structure_verified": true,
+    "put_native_identifier_available": "NO_IN_CAPTURED_FIELDS; OTHER_PROVIDER_IDENTITY_NOT_EXCLUDED",
+    "put_observation_mapping_scope": "Source contract maps p_* fields to PUT; HF03 diagnostic did not capture actual live p_* field presence or values",
+    "put_observation_mapping_verified": true,
     "remaining_unknowns": [
       "HF03 diagnostic did not retain live row-key allowlist for c_Volume/p_Volume/c_Openinterest/p_Openinterest.",
       "HF03 raw response was intentionally not preserved; actual live PUT metric presence cannot be recovered from its sanitized artifact.",
@@ -83,26 +38,103 @@
       "Android WORK 11-E repository code was not modified; current CSV importer acceptance of an explicit analytical-only identifier was not changed or claimed here."
     ]
   },
+  "hf03_actions_run": 48259900726,
+  "hf03_artifact": {
+    "artifact_id": 16262501771,
+    "artifact_name": "WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC",
+    "artifact_retrieved_and_hash_verified": true,
+    "artifact_sha256": "3ee36999075aa93ff55b5a5a27e86e66ee83ca0200f350517a2a7c9d911e521f",
+    "diagnostic_path_in_zip": "live/WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC.json",
+    "diagnostic_sha256": "3db55346115dea543e9aaba4e1f79affb447daf3b4644c6e3f5b963f4eeaa40e",
+    "evidence_source": "LIVE_RESPONSE_DERIVED",
+    "raw_response_preserved": false
+  },
+  "hf03_live_observations": {
+    "api_rcode": 200,
+    "c_Option": {
+      "null_count": 2390,
+      "present_count": 0
+    },
+    "contract_array_location": "$.data.table.rows",
+    "drillDownURL": {
+      "null_count": 26,
+      "recognized_route_side_counts": {
+        "CALL": 2390,
+        "PUT": 0
+      },
+      "string_count": 2390
+    },
+    "eod": "EOD_UNVERIFIED",
+    "expiration_paths": [
+      "$.data.table.headers.expiryDate",
+      "$.data.table.rows[*].expiryDate",
+      "$.data.table.rows[*].expirygroup"
+    ],
+    "http_status": 200,
+    "live_side_specific_volume_and_oi_presence": "NOT_CAPTURED_IN_HF03_DIAGNOSTIC",
+    "p_Option": {
+      "null_count": 2390,
+      "present_count": 0
+    },
+    "pagination": "$.data.totalRecord present; completeness unverified",
+    "redaction": {
+      "arbitrary_market_values_saved": false,
+      "credentials_saved": false,
+      "raw_response_saved": false,
+      "unrelated_field_values_saved": false
+    },
+    "requested_symbol": "NVDA",
+    "response_parse_status": "VALID_JSON",
+    "response_symbol_field": "MISSING",
+    "rows_with_strike_and_contract_shape": 2390,
+    "session_date": "SESSION_DATE_UNAVAILABLE",
+    "source_row_objects": 2416,
+    "strike_paths": [
+      "$.data.table.headers.strike",
+      "$.data.table.rows[*].strike"
+    ]
+  },
+  "isolated_branch": "work11f-hf04-put-structure-recovery",
+  "live_api_request_count_hf04": 0,
   "offline_tests": {
-    "test_report_file": "WORK11F_HF04_OFFLINE_TEST_REPORT.json",
-    "discovered": 89,
-    "executed": 89,
-    "passed": 89,
-    "failed": 0,
-    "errors": 0,
-    "skipped": 0,
-    "unexpected_live_requests": 0,
-    "network_guard_installed_before_discovery": true,
-    "blocked_outbound_attempts_including_guard_self_test": 1,
     "all_prior_81_tests_retained": true,
-    "new_paired_row_tests": 8
+    "blocked_outbound_attempts_including_guard_self_test": 1,
+    "discovered": 89,
+    "errors": 0,
+    "executed": 89,
+    "failed": 0,
+    "network_guard_installed_before_discovery": true,
+    "new_paired_row_tests": 8,
+    "passed": 89,
+    "skipped": 0,
+    "test_report_file": "WORK11F_HF04_OFFLINE_TEST_REPORT.json",
+    "unexpected_live_requests": 0
   },
-  "android_protection": {
-    "repository": "1onlysm/navi-android-apk-build",
-    "stable_commit": "3fcd6e89ff1f55ce276248dadd3568f88110a842",
-    "modified": false,
-    "apk_built": false,
-    "galaxy_test_performed": false
+  "original_parser_base_commit": "42b75561985e7bb66ab582c62904768ea24f3b56",
+  "project": "NAVI OPTIONS LAB WORK 11-F HF04",
+  "source_branch": "work11f-hf03-real-schema-capture",
+  "source_commit": "bfaa8b06187c33d0df45b4788506cbe01bffceac",
+  "work04r_parser_contract_source_derived": {
+    "description": "Each strike-bearing object is copied as one parsed row; source c_Option/p_Option and c_Volume/p_Volume/c_Openinterest/p_Openinterest fields are retained together. Expiration group is assigned to the row.",
+    "description_quality": "The four c_/p_ side metrics are counted independently over parsed strike rows; missing values remain distinct from explicit zero.",
+    "parser_blob_sha": "541a68bd9f9f42f70f5b478f3f660e7cdf5027dc",
+    "parser_commit": "42b75561985e7bb66ab582c62904768ea24f3b56",
+    "parser_file": "options_collector/parser.py",
+    "parser_lines": "43-76",
+    "quality_blob_sha": "448023504d732bfe1c30d4527275dc71b7b6daf5",
+    "quality_file": "options_collector/quality.py",
+    "quality_lines": "9-12,38-62,79-82",
+    "snapshot_blob_sha": "10ce3c2e0eecd9443e89a9be5fd04514fa02fdd3",
+    "snapshot_file": "options_collector/snapshot.py",
+    "snapshot_lines": "7,41-45",
+    "work04r_source_model": "PAIRED_STRIKE_ROW_WITH_SIDE_SPECIFIC_FIELDS"
   },
-  "decision": "SOURCE_PAIRED_ROW_MODEL_VERIFIED; LIVE_PUT_OBSERVATION_MAPPING_INCOMPLETE; DO_NOT_EXPORT_FULL_NVDA_CSV"
+  "work11f_converter_source_derived": {
+    "behavior": "Expands each paired strike row into CALL and PUT records by reading c_Option/c_Volume/c_Openinterest and p_Option/p_Volume/p_Openinterest separately. Missing identity falls back only to a route whose encoded ticker/date/side/strike all match.",
+    "converter_modified": false,
+    "diagnosis": "A single CALL drillDownURL cannot satisfy PUT route validation; absent p_Option therefore raises CONTRACT_IDENTITY_UNAVAILABLE:PUT.",
+    "file": "work11f/revalidate.py",
+    "lines": "126-188",
+    "source_commit": "bfaa8b06187c33d0df45b4788506cbe01bffceac"
+  }
 }

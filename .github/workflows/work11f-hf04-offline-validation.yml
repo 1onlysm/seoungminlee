@@ -1,9 +1,7 @@
 name: NAVI WORK 11-F HF04 offline paired-row validation
 
 on:
-  push:
-    branches:
-      - work11f-hf04-put-structure-recovery
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,7 +12,7 @@ concurrency:
 
 jobs:
   offline-validation:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/work11f-hf04-put-structure-recovery'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

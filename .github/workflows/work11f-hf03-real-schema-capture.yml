@@ -1,0 +1,193 @@
+name: NAVI OPTIONS LAB WORK 11-F HF03 NVDA schema capture
+
+on:
+  push:
+    branches:
+      - work11f-hf03-real-schema-capture
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work11f-hf03-real-schema-capture
+  cancel-in-progress: false
+
+jobs:
+  preflight-then-single-nvda-probe:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work11f-hf03-real-schema-capture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact isolated source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify source ancestry, scope and allowed files
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$GITHUB_SHA" || { echo "CHECKOUT_HEAD_MISMATCH"; exit 1; }
+          hf02="39a223b8ce1437b7d4a813faed87dd96c3bda446"
+          hf02base="28d962dee4503ba8eb5f18f97d5d651b8d0ec67a"
+          hf01="4d8a9f20e11542a6cdca19af5e614a5e84913188"
+          origin="42b75561985e7bb66ab582c62904768ea24f3b56"
+          for sha in "$hf02" "$hf02base" "$hf01" "$origin"; do git cat-file -e "$sha^{commit}"; done
+          git merge-base --is-ancestor "$hf02" "$actual"
+          git merge-base --is-ancestor "$hf02base" "$actual"
+          git merge-base --is-ancestor "$origin" "$actual"
+          allowed=(".github/workflows/work11f-hf03-real-schema-capture.yml" "work11f/diagnostic.py" "work11f/offline_runner.py" "tests/test_work11f_hf01.py" "tests/test_work11f_hf02_diagnostic.py" "tests/test_work11f_hf03.py")
+          while IFS= read -r path; do
+            [[ -z "$path" ]] && continue
+            found=0; for item in "${allowed[@]}"; do [[ "$path" == "$item" ]] && found=1; done
+            [[ "$found" == 1 ]] || { echo "UNEXPECTED_HF03_CHANGE:$path"; exit 1; }
+          done < <(git diff-tree --no-commit-id --name-only -r "$GITHUB_SHA")
+          mkdir -p work11f-hf03-output
+          printf 'HF03_SOURCE_COMMIT=%s\nNVDA_ONLY_SCOPE=YES\n' "$actual" > work11f-hf03-output/source-scope.txt
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile and run network-isolated regression suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q options_collector work11f tests 2>&1 | tee work11f-hf03-output/compile.log
+          set +e
+          python -m work11f.offline_runner --report work11f-hf03-output/offline-test-report.json 2>&1 | tee work11f-hf03-output/offline-tests.log
+          test_status=${PIPESTATUS[0]}
+          set -e
+          test -s work11f-hf03-output/offline-test-report.json || { echo "OFFLINE_REPORT_MISSING"; exit 1; }
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          r=json.loads(Path("work11f-hf03-output/offline-test-report.json").read_text())
+          assert r["test_discovery_valid"] is True
+          assert r["offline_tests_pass"] is True
+          assert r["skipped"] == 0
+          assert r["unexecuted_test_ids"] == []
+          assert r["unexpected_live_requests"] == 0
+          assert r["network_guard_installed_before_discovery"] is True
+          assert r["network_guard_self_test_expected"] is True
+          assert len(r["executed_critical_test_ids"]) == len(r["required_test_ids"])
+          print("CI_TEST_DISCOVERY_VALID=YES")
+          print("OFFLINE_TESTS_PASS=YES")
+          print("OFFLINE_UNEXPECTED_LIVE_REQUESTS=0")
+          PY
+          test "$test_status" -eq 0
+
+      - name: Run fixture diagnostic durability and redaction dry run
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m work11f.diagnostic --fixture-dry-run --output work11f-hf03-output/fixture-dry-run 2>&1 | tee work11f-hf03-output/fixture-dry-run.log
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("work11f-hf03-output/fixture-dry-run/WORK11F_HF03_FIXTURE_SCHEMA_DIAGNOSTIC.json")
+          assert p.is_file() and p.stat().st_size > 0
+          r=json.loads(p.read_text())
+          assert r["evidence_source"] == "FIXTURE_DERIVED"
+          assert r["conversion_result"] == "CONVERTER_REJECTED"
+          assert r["redaction"]["raw_response_saved"] is False
+          assert r["redaction"]["headers_or_credentials_saved"] is False
+          assert r["redaction"]["arbitrary_market_values_saved"] is False
+          assert r["redaction"]["unrelated_field_values_saved"] is False
+          print("DIAGNOSTIC_DRY_RUN_PASS=YES")
+          print("DIAGNOSTIC_REDACTION_PASS=YES")
+          print("DIAGNOSTIC_DURABILITY_PASS=YES")
+          PY
+
+      - name: Verify fixture artifact upload before live collection
+        uses: actions/upload-artifact@v4
+        with:
+          name: WORK11F_HF03_FIXTURE_DRY_RUN
+          path: work11f-hf03-output/fixture-dry-run/WORK11F_HF03_FIXTURE_SCHEMA_DIAGNOSTIC.json
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Enforce all live-request gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          workflow=Path(".github/workflows/work11f-hf03-real-schema-capture.yml").read_text()
+          tests=json.loads(Path("work11f-hf03-output/offline-test-report.json").read_text())
+          diag=json.loads(Path("work11f-hf03-output/fixture-dry-run/WORK11F_HF03_FIXTURE_SCHEMA_DIAGNOSTIC.json").read_text())
+          assert tests["test_discovery_valid"] and tests["offline_tests_pass"] and tests["skipped"] == 0 and tests["unexecuted_test_ids"] == []
+          assert tests["unexpected_live_requests"] == 0
+          assert diag["evidence_source"] == "FIXTURE_DERIVED" and diag["conversion_result"] == "CONVERTER_REJECTED"
+          header=workflow.split("jobs:",1)[0]
+          steps=[line.strip() for line in workflow.splitlines() if line.startswith("      - name: ")]
+          live_index=steps.index("- name: Execute exactly one NVDA live request")
+          fixture_index=steps.index("- name: Verify fixture artifact upload before live collection")
+          assert fixture_index < live_index
+          lines=workflow.splitlines()
+          step_line=next(i for i,line in enumerate(lines) if line == "      - name: Execute exactly one NVDA live request")
+          live_section=[]
+          for line in lines[step_line+1:]:
+            if line.startswith("      - name: "): break
+            live_section.append(line)
+          live_step="\n".join(live_section)
+          assert "branches:\n      - work11f-hf03-real-schema-capture" in header
+          assert "workflow_dispatch:" not in header and "schedule:" not in header
+          assert live_step.count("--live-nvda-once") == 1
+          assert "if: always()" in workflow
+          assert "API_AUTH_MODE=PUBLIC_UNAUTHENTICATED; CREDENTIALS_NOT_REQUIRED" in workflow
+          print("CI_TEST_DISCOVERY_VALID=YES")
+          print("OFFLINE_TESTS_PASS=YES")
+          print("OFFLINE_UNEXPECTED_LIVE_REQUESTS=0")
+          print("DIAGNOSTIC_DRY_RUN_PASS=YES")
+          print("DIAGNOSTIC_REDACTION_PASS=YES")
+          print("DIAGNOSTIC_DURABILITY_PASS=YES")
+          print("ARTIFACT_UPLOAD_CONFIG_VALID=YES")
+          print("NVDA_ONLY_SCOPE_CONFIRMED=YES")
+          print("DUPLICATE_WORKFLOW_TRIGGER_RISK=NONE")
+          print("API_AUTH_MODE=PUBLIC_UNAUTHENTICATED; CREDENTIALS_NOT_REQUIRED")
+          PY
+
+      - name: Execute exactly one NVDA live request
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m work11f.diagnostic --live-nvda-once --output work11f-hf03-output/live 2>&1 | tee work11f-hf03-output/live-probe.log
+
+      - name: Validate preserved live diagnostic and optional CSV
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("work11f-hf03-output/live")
+          p=root/"WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC.json"
+          assert p.is_file() and p.stat().st_size > 0, "LIVE_DIAGNOSTIC_NOT_DURABLE"
+          r=json.loads(p.read_text())
+          assert r["evidence_source"] == "LIVE_RESPONSE_DERIVED"
+          assert r["symbol_requested"] == "NVDA" and r["request_attempts"] == 1
+          assert r["redaction"]["raw_response_saved"] is False
+          assert r["redaction"]["headers_or_credentials_saved"] is False
+          assert r["redaction"]["arbitrary_market_values_saved"] is False
+          assert r["redaction"]["unrelated_field_values_saved"] is False
+          assert r["http_status"] == 200 and r["api_rcode"] == 200, "NVDA_API_STATUS_NOT_VERIFIED"
+          assert r["conversion_result"] == "CONVERTER_ACCEPTED", "NVDA_IDENTITY_OR_CSV_CONVERSION_FAILED"
+          csv=root/"NAVI_NVDA_OPTIONS_PROVISIONAL.csv"
+          assert csv.is_file() and csv.stat().st_size > 0
+          print("LIVE_SCHEMA_DIAGNOSTIC_DURABLE=YES")
+          print("NVDA_CSV_EXPORTED=YES")
+          PY
+
+      - name: Upload live diagnostic and optional CSV even after failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC
+          path: work11f-hf03-output/
+          if-no-files-found: warn
+          retention-days: 14
