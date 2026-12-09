@@ -1,0 +1,41 @@
+{
+  "actions_commit_sha": null,
+  "base_commit": "aaf63c38f783e2a2b0a106779b56d783539532a1",
+  "github_actions_run": null,
+  "hf04_final_tree_sha": "e7857eb2631d3104cb5863ff2813d89ad6d32052",
+  "hf04_final_tree_verified": true,
+  "local_preflight": {
+    "blocked_outbound_attempts_including_guard_self_test": 1,
+    "compileall": "PASS",
+    "errors": 0,
+    "failed": 0,
+    "intentional_blocked_self_test_attempts": 1,
+    "market_data_api_requests": 0,
+    "network_egress_blocked": true,
+    "offline_tests_pass": true,
+    "passed": 94,
+    "required_modules_discovered": true,
+    "required_test_ids_executed": true,
+    "skipped": 0,
+    "test_discovery_valid": true,
+    "tests_discovered": 94,
+    "tests_executed": 94,
+    "unexpected_live_requests": 0
+  },
+  "previous_failed_run": {
+    "cause": "First HF04 commit ee129d4 was built from an empty tree rather than inheriting HF03; checkout lacked options_collector/; import/discovery failed before tests.",
+    "id": 48263287286
+  },
+  "project": "NAVI OPTIONS LAB WORK 11-F HF05",
+  "repair": "HF04 final commit restores the full source tree; HF05 forks exactly from it and CI verifies ancestor and required paths before tests.",
+  "result_artifacts_uploaded": false,
+  "source_branch": "work11f-hf04-put-structure-recovery",
+  "status": "LOCAL_PREFLIGHT_PASS_ACTIONS_PENDING",
+  "validation_branch": "work11f-hf05-ci-and-put-evidence-recovery",
+  "verified_paths": [
+    "options_collector/",
+    "work11f/",
+    "tests/",
+    ".github/workflows/"
+  ]
+}

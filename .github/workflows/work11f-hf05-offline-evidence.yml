@@ -1,0 +1,93 @@
+name: NAVI WORK 11-F HF05 offline CI and evidence
+
+on:
+  push:
+    branches:
+      - work11f-hf05-ci-and-put-evidence-recovery
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work11f-hf05-offline-evidence
+  cancel-in-progress: false
+
+jobs:
+  offline-validation:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work11f-hf05-ci-and-put-evidence-recovery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout full history for baseline verification
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify branch, commit ancestry, and restored source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo "CHECKOUT_HEAD_MISMATCH"; exit 1; }
+          test "$GITHUB_REF" = "refs/heads/work11f-hf05-ci-and-put-evidence-recovery" || { echo "UNEXPECTED_BRANCH_REF=$GITHUB_REF"; exit 1; }
+          base="aaf63c38f783e2a2b0a106779b56d783539532a1"
+          git cat-file -e "$base^{commit}" || { echo "AUTHORIZED_HF04_BASE_MISSING"; exit 1; }
+          git merge-base --is-ancestor "$base" HEAD || { echo "HF04_BASE_NOT_ANCESTOR"; exit 1; }
+          for path in options_collector work11f tests .github/workflows; do
+            test -d "$path" || { echo "REQUIRED_TREE_PATH_MISSING=$path"; exit 1; }
+          done
+          test -f options_collector/parser.py
+          test -f work11f/offline_runner.py
+          test -f tests/test_work11f_hf04_paired_rows.py
+          test -f tests/test_work11f_hf05_evidence_audit.py
+          mkdir -p hf05-output
+          cp WORK11F_HF05_CI_VALIDATION.json WORK11F_HF05_HISTORICAL_EVIDENCE_MATRIX.json WORK11F_HF05_PUT_OBSERVATION_REPORT.md WORK11F_HF05_CSV_READINESS.json WORK11F_HF05_NEXT_CAPTURE_CONTRACT.json hf05-output/
+          printf 'TESTED_COMMIT=%s\nMARKET_DATA_API_REQUEST_COUNT=0\n' "$GITHUB_SHA" > hf05-output/source-scope.txt
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compile Python sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m compileall -q options_collector work11f tests
+
+      - name: Run all required offline tests with network egress interception
+        shell: bash
+        run: |
+          set -uo pipefail
+          python -m work11f.offline_runner --report hf05-output/WORK11F_HF05_OFFLINE_TEST_REPORT.json 2>&1 | tee hf05-output/offline-tests.log
+          test_status=${PIPESTATUS[0]}
+          python - "$GITHUB_SHA" <<'PY'
+          import json, sys
+          from pathlib import Path
+          p=Path('hf05-output/WORK11F_HF05_OFFLINE_TEST_REPORT.json')
+          d=json.loads(p.read_text(encoding='utf-8'))
+          required={'test_work11f_hf04_paired_rows','test_work11f_hf05_evidence_audit'}
+          assert required.issubset(set(d['discovered_modules']))
+          assert d['test_discovery_valid'] is True
+          assert d['offline_tests_pass'] is True
+          assert d['skipped'] == 0 and d['unexecuted_test_ids'] == []
+          assert d['unexpected_live_requests'] == 0
+          assert d['tests_executed'] == d['passed']
+          ci=json.loads(Path('hf05-output/WORK11F_HF05_CI_VALIDATION.json').read_text(encoding='utf-8'))
+          ci.update({'actions_commit_sha':sys.argv[1],'actions_run_id':int(__import__('os').environ['GITHUB_RUN_ID']),'actions_conclusion':'success','result_artifacts_uploaded':'pending upload step'})
+          ci['github_actions']={'commit_sha':sys.argv[1],'run_id':int(__import__('os').environ['GITHUB_RUN_ID']),'tests_discovered':d['tests_discovered'],'tests_executed':d['tests_executed'],'passed':d['passed'],'failed':d['failed'],'errors':d['errors'],'skipped':d['skipped'],'unexpected_live_requests':d['unexpected_live_requests']}
+          ci['status']='ACTIONS_OFFLINE_TESTS_PASS'
+          Path('hf05-output/WORK11F_HF05_CI_VALIDATION.json').write_text(json.dumps(ci,indent=2,sort_keys=True)+'\n',encoding='utf-8')
+          print(f"tests={d['tests_executed']} passed={d['passed']} failed={d['failed']} skipped={d['skipped']} unexpected_live={d['unexpected_live_requests']}")
+          PY
+          report_status=$?
+          if [ "$test_status" -ne 0 ] || [ "$report_status" -ne 0 ]; then exit 1; fi
+
+      - name: Upload validation and evidence reports even after failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WORK11F_HF05_OFFLINE_EVIDENCE
+          path: hf05-output/
+          if-no-files-found: warn
+          retention-days: 30

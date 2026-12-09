@@ -51,7 +51,7 @@ REQUIRED_MODULES = (
     "test_foundation", "test_live_provisional", "test_provisional_analytics",
     "test_provisional_pipeline", "test_work11f", "test_work11f_hf01",
     "test_work11f_hf02_diagnostic", "test_work11f_hf03",
-    "test_work11f_hf04_paired_rows",
+    "test_work11f_hf04_paired_rows", "test_work11f_hf05_evidence_audit",
 )
 REQUIRED_TESTS = (
     "test_work11f_hf01.Work11FHF01SchemaTests.test_verified_call_route_slug_is_preserved_as_provider_identifier",
@@ -65,6 +65,11 @@ REQUIRED_TESTS = (
     "test_work11f_hf04_paired_rows.Work11FHF04PairedRowTests.test_call_route_does_not_masquerade_as_put_identity",
     "test_work11f_hf04_paired_rows.Work11FHF04PairedRowTests.test_null_values_are_not_replaced_with_zero",
     "test_work11f_hf04_paired_rows.Work11FHF04PairedRowTests.test_source_row_retains_both_side_fields_even_when_option_ids_are_null",
+    "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_live_diagnostic_hash_and_source_are_preserved",
+    "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_uncaptured_side_fields_remain_not_captured",
+    "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_synthetic_fixture_is_not_promoted_to_nvda_evidence",
+    "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_internal_key_is_blocked_until_live_components_verified",
+    "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_next_capture_is_spec_only_and_hf05_makes_no_request",
 )
 
 

@@ -1,0 +1,52 @@
+{
+  "allowlisted_per_row_fields": [
+    "c_Volume",
+    "p_Volume",
+    "c_Openinterest",
+    "p_Openinterest",
+    "strike",
+    "expiryDate",
+    "expirygroup",
+    "drillDownURL",
+    "c_Option",
+    "p_Option"
+  ],
+  "authorized_in_hf05": false,
+  "durability_order": [
+    "receive single response",
+    "validate HTTP/API status",
+    "write allowlisted schema report temp",
+    "validate report/redaction/hash",
+    "atomically finalize report",
+    "verify nonempty file",
+    "only then run converter",
+    "upload diagnostic with always-run condition even if conversion fails"
+  ],
+  "execution_status": "SPECIFICATION_ONLY_NOT_EXECUTED",
+  "must_not_capture": [
+    "raw response body",
+    "credentials",
+    "headers",
+    "cookies",
+    "unrelated market values"
+  ],
+  "project": "NAVI OPTIONS LAB WORK 11-F HF05",
+  "readiness_gates": [
+    "offline suite green and network-isolation guard active",
+    "diagnostic durability dry-run green",
+    "artifact upload path confirmed",
+    "explicit live request authorization present",
+    "all target/symbol scope restrictions checked"
+  ],
+  "required_aggregates": [
+    "field presence/missing/null/explicit-zero counts per side and metric",
+    "row count and expiry count",
+    "ticker provenance path and value",
+    "expiration and strike path/type",
+    "identity paths per side; at most two redacted examples per side",
+    "totalRecord and page/offset metadata with completeness decision",
+    "request and response timestamps; session-date availability; EOD state",
+    "converter row counts by CALL/PUT and exact blocker categories"
+  ],
+  "required_response_scope": "one separately authorized NVDA options-chain capture; no retries unless separately authorized"
+}

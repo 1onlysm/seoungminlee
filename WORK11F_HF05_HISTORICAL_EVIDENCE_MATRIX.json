@@ -1,0 +1,154 @@
+{
+  "four_field_audit": {
+    "c_Openinterest": {
+      "fixture_is_live_evidence": false,
+      "fixture_presence": true,
+      "live_status": "FIELD_NOT_CAPTURED",
+      "source_contract_mapping": "CALL"
+    },
+    "c_Volume": {
+      "fixture_is_live_evidence": false,
+      "fixture_presence": true,
+      "live_status": "FIELD_NOT_CAPTURED",
+      "source_contract_mapping": "CALL"
+    },
+    "p_Openinterest": {
+      "fixture_is_live_evidence": false,
+      "fixture_presence": true,
+      "live_status": "FIELD_NOT_CAPTURED",
+      "source_contract_mapping": "PUT"
+    },
+    "p_Volume": {
+      "fixture_is_live_evidence": false,
+      "fixture_presence": true,
+      "live_status": "FIELD_NOT_CAPTURED",
+      "source_contract_mapping": "PUT"
+    }
+  },
+  "hf03_live_diagnostic": {
+    "actions_run_id": 48259900726,
+    "api_rcode": 200,
+    "c_option": {
+      "missing_or_empty_count": 2390,
+      "path": "$.data.table.rows[*].c_Option",
+      "present_count": 0,
+      "types": {
+        "null": 2390
+      }
+    },
+    "diagnostic_path": "evidence/WORK11F_HF03_NVDA_LIVE_SCHEMA_DIAGNOSTIC.json",
+    "drilldownurl": {
+      "path": "$.data.table.rows[*].drillDownURL",
+      "present_count": 2390,
+      "route_count_by_side": {
+        "CALL": 2390,
+        "PUT": 0
+      },
+      "types": {
+        "string": 2390
+      }
+    },
+    "eod": "EOD_UNVERIFIED",
+    "http_status": 200,
+    "p_option": {
+      "missing_or_empty_count": 2390,
+      "path": "$.data.table.rows[*].p_Option",
+      "present_count": 0,
+      "types": {
+        "null": 2390
+      }
+    },
+    "pagination": "PAGINATION_METADATA_PRESENT_BUT_COMPLETENESS_UNVERIFIED",
+    "raw_response_preserved": false,
+    "requested_symbol": "NVDA",
+    "response_ticker": "MISSING",
+    "row_objects": 2416,
+    "session_date": "SESSION_DATE_UNAVAILABLE",
+    "sha256": "3db55346115dea543e9aaba4e1f79affb447daf3b4644c6e3f5b963f4eeaa40e",
+    "side_metric_field_status": {
+      "c_Openinterest": "FIELD_NOT_CAPTURED",
+      "c_Volume": "FIELD_NOT_CAPTURED",
+      "p_Openinterest": "FIELD_NOT_CAPTURED",
+      "p_Volume": "FIELD_NOT_CAPTURED"
+    },
+    "source": "LIVE_RESPONSE_DERIVED",
+    "strike_bearing_rows": 2390
+  },
+  "historical_nvda_real_data_found": false,
+  "historical_sources": [
+    {
+      "classification": "HISTORICAL_METADATA_ONLY",
+      "evidence_type": "user_supplied_historical_summary",
+      "location": "options_collector/historical_evidence.json",
+      "raw_observations_preserved": false,
+      "source_commit": "aaf63c38f783e2a2b0a106779b56d783539532a1",
+      "source_ticker_claims": [
+        "SPY",
+        "QQQ",
+        "SOXX",
+        "NVDA",
+        "IWM",
+        "IBIT",
+        "AMD",
+        "TSLA",
+        "MSTR",
+        "PLTR",
+        "MU",
+        "CRWV",
+        "COIN",
+        "MARA"
+      ]
+    },
+    {
+      "classification": "FIXTURE_DERIVED_NOT_MARKET_EVIDENCE",
+      "contains_four_side_fields": true,
+      "evidence_type": "synthetic test fixture",
+      "location": "tests/fixtures/synthetic_chain.json",
+      "raw_observations_preserved": false,
+      "source_commit": "aaf63c38f783e2a2b0a106779b56d783539532a1",
+      "source_ticker": "SPY fixture values; not NVDA live data"
+    },
+    {
+      "classification": "NO_RECOVERABLE_NVDA_RAW_CHAIN",
+      "evidence_type": "validation logs, hashes, sanitized diagnostics, and export summaries",
+      "location": "Actions run 48165504093 / 48183984980 / 48199970671 / 48259900726 artifacts",
+      "raw_observations_preserved": false
+    },
+    {
+      "classification": "NO_MARKET_OBSERVATIONS",
+      "evidence_type": "failed checkout test logs and report",
+      "location": "Actions run 48263287286 artifact WORK11F_HF04_OFFLINE_EVIDENCE",
+      "raw_observations_preserved": false
+    }
+  ],
+  "internal_identity": {
+    "candidate_tuple": [
+      "underlying_symbol",
+      "expiration",
+      "strike",
+      "option_side"
+    ],
+    "current_nvda_eligibility": "NO",
+    "duplicate_policy": "Reject conflicting duplicate tuple keys; never merge distinct rows silently.",
+    "identity_kind_if_future_gates_pass": "INTERNAL_ANALYTICAL_ID",
+    "occ_contract_symbol": false,
+    "provider_contract_id": false,
+    "reason": "Live ticker provenance, all four side metrics, and pagination scope are not established from retained raw observations."
+  },
+  "mapping_verdict": {
+    "expiration_source_contract": "expiry heading inherited by following strike rows in parser",
+    "live_call_oi_verified": false,
+    "live_call_volume_verified": false,
+    "live_put_oi_verified": false,
+    "live_put_volume_verified": false,
+    "pagination_scope_verified": false,
+    "root_ticker_provenance_live": false,
+    "source_parser_contract": "PAIRED_STRIKE_EXPIRY_ROW_WITH_SEPARATE_C_AND_P_FIELDS",
+    "strike_source_contract": "row strike copied from source row"
+  },
+  "market_data_api_request_count": 0,
+  "nvda_full_csv_ready": false,
+  "project": "NAVI OPTIONS LAB WORK 11-F HF05",
+  "put_live_observations_verified": false,
+  "source_commit": "aaf63c38f783e2a2b0a106779b56d783539532a1"
+}

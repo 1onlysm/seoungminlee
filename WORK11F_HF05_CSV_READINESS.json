@@ -1,0 +1,61 @@
+{
+  "blocking_reasons": [
+    "No preserved live raw NVDA rows or allowlisted side-metric presence counts.",
+    "No verified live ticker provenance or pagination completeness.",
+    "Existing SPY renderer/importer multi-ticker identity semantics are outside this read-only task and were not changed.",
+    "Direct WORK 11-E importer source-to-export contract comparison was not completed; converter-only tests do not prove Android import acceptance."
+  ],
+  "classification": "NOT_READY_NO_SYNTHETIC_EXPORT",
+  "historical_live_evidence": {
+    "api_rcode": 200,
+    "c_Openinterest": "FIELD_NOT_CAPTURED",
+    "c_Option": "FIELD_NULL on 2390 reported rows",
+    "c_Volume": "FIELD_NOT_CAPTURED",
+    "drillDownURL": "CALL route recognized 2390; PUT route recognized 0",
+    "eod": "EOD_UNVERIFIED",
+    "hf03_http_status": 200,
+    "p_Openinterest": "FIELD_NOT_CAPTURED",
+    "p_Option": "FIELD_NULL on 2390 reported rows",
+    "p_Volume": "FIELD_NOT_CAPTURED",
+    "pagination": "totalRecord exists; completeness unverified",
+    "raw_response_preserved": false,
+    "response_rows": 2416,
+    "session_date": "SESSION_DATE_UNAVAILABLE",
+    "strike_bearing_rows": 2390,
+    "ticker": "response ticker field missing"
+  },
+  "market_data_api_request_count": 0,
+  "nvda_full_csv_ready": false,
+  "required_gates": {
+    "ANALYTICAL_IDENTITY_UNIQUE": false,
+    "ANDROID_CSV_CONTRACT_COMPATIBLE": false,
+    "CALL_OI_MAPPING_VERIFIED": false,
+    "CALL_VOLUME_MAPPING_VERIFIED": false,
+    "EXPIRATION_MAPPING_VERIFIED": false,
+    "NVDA_REAL_OBSERVATIONS_AVAILABLE": false,
+    "PAGINATION_SCOPE_VERIFIED": false,
+    "PUT_OI_MAPPING_VERIFIED": false,
+    "PUT_VOLUME_MAPPING_VERIFIED": false,
+    "STRIKE_MAPPING_VERIFIED": false,
+    "TICKER_PROVENANCE_VERIFIED": false
+  },
+  "source_commit": "aaf63c38f783e2a2b0a106779b56d783539532a1",
+  "target_symbol": "NVDA",
+  "verified_source_contract": {
+    "android_headers_checked": "Converter regression tests verify its declared navi-options-import/1.0.0 headers and synthetic round-trip; Android WORK 11-E importer source was not available at the inspected repository path, so direct app-import acceptance remains unverified.",
+    "parser": "options_collector/parser.py@42b75561985e7bb66ab582c62904768ea24f3b56#L43-L76",
+    "quality": "options_collector/quality.py@42b75561985e7bb66ab582c62904768ea24f3b56#L38-L62",
+    "side_fields": {
+      "CALL": [
+        "c_Volume",
+        "c_Openinterest"
+      ],
+      "PUT": [
+        "p_Volume",
+        "p_Openinterest"
+      ]
+    },
+    "snapshot": "options_collector/snapshot.py@42b75561985e7bb66ab582c62904768ea24f3b56#L41-L45",
+    "structure": "PAIRED_STRIKE_EXPIRY_ROW_WITH_SEPARATE_C_AND_P_FIELDS"
+  }
+}
