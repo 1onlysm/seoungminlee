@@ -33,6 +33,42 @@ ANDROID_FIELDS = (
 SOURCE_MISSING = {"", "--", "N/A", "NA", "NULL", "null"}
 ET = ZoneInfo("America/New_York")
 QUALITY_FIELDS = ("c_Volume", "p_Volume", "c_Openinterest", "p_Openinterest")
+OSI_ID = re.compile(r"^([A-Z0-9.]{1,6})(\d{6})([CP])(\d{8})$", re.IGNORECASE)
+ROUTE_ID = re.compile(r"^([A-Z0-9.]{1,12})-*(\d{6})([CP])(\d{8})$", re.IGNORECASE)
+
+
+def _verify_osi_identity(value: str, *, side: str, expiration: str, strike: str, root: str) -> None:
+    compact = re.sub(r"\s+", "", value).upper()
+    match = OSI_ID.fullmatch(compact)
+    if not match:
+        return  # Preserve provider identifiers that are not OCC-encoded.
+    expected_date = datetime.strptime(expiration, "%Y-%m-%d").strftime("%y%m%d")
+    encoded_strike = Decimal(match.group(4)) / Decimal(1000)
+    if (match.group(1) != root.upper() or match.group(2) != expected_date or
+            match.group(3) != side[0] or encoded_strike != Decimal(strike.replace(",", "").replace("$", ""))):
+        raise ValueError(f"CONTRACT_IDENTITY_COMPONENT_MISMATCH:{side}")
+
+
+def _route_identifier(source: dict, *, symbol: str, side: str, expiration: str, strike: str) -> tuple[str, str] | None:
+    """Use a source-provided Nasdaq route slug only when all encoded parts agree."""
+    url = source.get("drillDownURL")
+    if not isinstance(url, str):
+        return None
+    slug = url.rstrip("/").split("/")[-1]
+    match = ROUTE_ID.fullmatch(slug.upper())
+    if not match:
+        return None
+    route_root, route_date, route_side, route_strike = match.groups()
+    expected_date = datetime.strptime(expiration, "%Y-%m-%d").strftime("%y%m%d")
+    encoded_strike = Decimal(route_strike) / Decimal(1000)
+    parser_root = clean_source(source.get("_root")).upper()
+    if (route_root != symbol.upper() and not re.fullmatch(re.escape(symbol.upper()) + r"[A-Z0-9]{1,2}", route_root)):
+        return None
+    if parser_root and parser_root != route_root:
+        return None
+    if route_date != expected_date or route_side != side[0] or encoded_strike != Decimal(strike.replace(",", "").replace("$", "")):
+        return None
+    return slug, route_root
 
 
 def read_quality_schema(quality: object, contract_count: int) -> dict[str, object]:
@@ -93,6 +129,7 @@ def make_android_records(symbol: str, parsed) -> tuple[list[dict[str, str]], dic
     seen: dict[tuple[str, ...], tuple[str, ...]] = {}
     exact_duplicates = 0
     conflicts = 0
+    provider_route_identifiers = 0
     for source in parsed.rows:
         expiration_value = source.get("_expiry_group") or source.get("expiryDate") or source.get("expirationDate")
         expiration = iso_expiration(expiration_value)
@@ -110,16 +147,18 @@ def make_android_records(symbol: str, parsed) -> tuple[list[dict[str, str]], dic
             ("PUT", "p_Option", "p_Volume", "p_Openinterest"),
         ):
             raw_option = clean_source(source.get(option_key))
+            route_identity = None
             if not raw_option:
-                # Do not turn a paired-table placeholder into a fictional contract.
-                raise ValueError(f"CONTRACT_IDENTITY_UNAVAILABLE:{side}")
-            side_root = extract_root({option_key: raw_option}) if raw_option else None
-            if not side_root:
-                side_root = source.get("_root")
+                route_identity = _route_identifier(source, symbol=symbol, side=side, expiration=expiration, strike=strike)
+                if route_identity is None:
+                    raise ValueError(f"CONTRACT_IDENTITY_UNAVAILABLE:{side}")
+                provider_route_identifiers += 1
+            side_root = extract_root({option_key: raw_option}) if raw_option else route_identity[1]
+            if not side_root: side_root = source.get("_root")
             root = clean_source(side_root)
-            option_side = re.search(r"\d{6}([CP])\d{8}$", raw_option.replace(" ", ""), re.IGNORECASE)
-            if option_side is None or option_side.group(1).upper() != side[0]:
-                raise ValueError(f"CONTRACT_SIDE_IDENTITY_MISMATCH:{side}")
+            if raw_option:
+                _verify_osi_identity(raw_option, side=side, expiration=expiration, strike=strike, root=root)
+            identifier = raw_option or route_identity[0]
             record = {
                 "schema_version": SCHEMA,
                 "underlying_symbol": symbol,
@@ -127,7 +166,7 @@ def make_android_records(symbol: str, parsed) -> tuple[list[dict[str, str]], dic
                 "strike": strike,
                 "side": side,
                 "option_symbol": raw_option,
-                "contract_identifier": raw_option,
+                "contract_identifier": identifier,
                 "root": root,
                 "volume": clean_source(source.get(volume_key)),
                 "open_interest": clean_source(source.get(oi_key)),
@@ -145,7 +184,8 @@ def make_android_records(symbol: str, parsed) -> tuple[list[dict[str, str]], dic
                 raise ValueError("CONFLICTING_DUPLICATE_CONTRACT_KEY")
             seen[key] = signature
             records.append(record)
-    return records, {"exact_duplicate_contract_rows_removed": exact_duplicates, "conflicting_duplicate_contract_keys": conflicts}
+    return records, {"exact_duplicate_contract_rows_removed": exact_duplicates, "conflicting_duplicate_contract_keys": conflicts,
+                     "provider_route_identifiers_used": provider_route_identifiers}
 
 
 def android_contract_check(symbol: str, records: list[dict[str, str]]) -> dict[str, object]:

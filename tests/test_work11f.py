@@ -32,7 +32,7 @@ class Work11FAndroidCsvTests(unittest.TestCase):
         self.assertEqual("0", records[1]["volume"])
         self.assertEqual("", records[1]["open_interest"])
         self.assertEqual("", records[0]["source_asof_timestamp"])
-        self.assertEqual({"exact_duplicate_contract_rows_removed": 0, "conflicting_duplicate_contract_keys": 0}, duplicate_info)
+        self.assertEqual({"exact_duplicate_contract_rows_removed": 0, "conflicting_duplicate_contract_keys": 0, "provider_route_identifiers_used": 0}, duplicate_info)
         self.assertTrue(android_contract_check("NVDA", records)["compatible"])
 
     def test_expiration_group_heading_and_inline_expiration_are_accepted(self):
