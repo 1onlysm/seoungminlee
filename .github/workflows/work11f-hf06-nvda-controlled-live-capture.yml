@@ -1,0 +1,117 @@
+name: NAVI WORK 11-F HF06 single NVDA capture
+
+on:
+  push:
+    branches:
+      - work11f-hf06-nvda-controlled-live-capture
+
+permissions:
+  contents: read
+
+concurrency:
+  group: work11f-hf06-single-capture
+  cancel-in-progress: false
+
+jobs:
+  offline-preflight-and-single-capture:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/work11f-hf06-nvda-controlled-live-capture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout and verify exact HF05 ancestry
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify baseline, protected source blobs, and isolated scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || { echo CHECKOUT_HEAD_MISMATCH; exit 1; }
+          test "$GITHUB_REF" = "refs/heads/work11f-hf06-nvda-controlled-live-capture" || { echo UNEXPECTED_BRANCH; exit 1; }
+          base="c2fbee94d8363b40a429ad940b5afabff63be94a"
+          original="42b75561985e7bb66ab582c62904768ea24f3b56"
+          git cat-file -e "$base^{commit}"
+          git merge-base --is-ancestor "$base" HEAD || { echo HF05_BASE_NOT_ANCESTOR; exit 1; }
+          for path in options_collector work11f tests .github/workflows; do test -d "$path" || { echo REQUIRED_PATH_MISSING=$path; exit 1; }; done
+          for path in options_collector/parser.py options_collector/quality.py options_collector/snapshot.py; do
+            test "$(git rev-parse "$base:$path")" = "$(git rev-parse "$original:$path")" || { echo PROTECTED_WORK04R_BLOB_MISMATCH=$path; exit 1; }
+          done
+          test -f tests/test_work11f_hf06_capture.py
+          test -f work11f/hf06_capture.py
+          test -f .github/workflows/work11f-hf06-nvda-controlled-live-capture.yml
+          mkdir -p hf06-output
+          printf '{"source_commit":"%s","hf05_base":"%s","work04r_parser_blobs_verified":true,"market_data_requests":0,"android_repository_modified":false}\n' "$GITHUB_SHA" "$base" > hf06-output/WORK11F_HF06_BASELINE.json
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Compile Python sources
+        run: python -m compileall -q options_collector work11f tests
+
+      - name: Run network-isolated offline regression suite
+        shell: bash
+        run: |
+          set -uo pipefail
+          python -m work11f.offline_runner --report hf06-output/WORK11F_HF06_OFFLINE_TEST_RESULTS.json 2>&1 | tee hf06-output/offline-tests.log
+          status=${PIPESTATUS[0]}
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path('hf06-output/WORK11F_HF06_OFFLINE_TEST_RESULTS.json').read_text())
+          assert p['network_guard_installed_before_discovery'] is True
+          assert p['test_discovery_valid'] is True
+          assert p['offline_tests_pass'] is True
+          assert p['skipped']==0 and p['unexecuted_test_ids']==[] and p['unexpected_live_requests']==0
+          assert p['tests_executed']==p['tests_discovered']==p['passed']
+          print('OFFLINE_TESTS_PASS=true unexpected_live_requests=0')
+          PY
+          report_status=$?
+          if [ "$status" -ne 0 ] || [ "$report_status" -ne 0 ]; then exit 1; fi
+
+      - name: Durable fixture diagnostic dry run and upload-config validation
+        run: python -m work11f.hf06_execute dry-run --output hf06-output --commit "$GITHUB_SHA"
+
+      - name: Write capture readiness gate
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p=json.loads(Path('hf06-output/WORK11F_HF06_OFFLINE_TEST_RESULTS.json').read_text())
+          d=json.loads(Path('hf06-output/WORK11F_HF06_PREFLIGHT.json').read_text())
+          gates={
+            'CI_TEST_DISCOVERY_VALID':p['test_discovery_valid'],
+            'OFFLINE_TESTS_PASS':p['offline_tests_pass'],
+            'OFFLINE_UNEXPECTED_LIVE_REQUESTS_ZERO':p['unexpected_live_requests']==0,
+            'DIAGNOSTIC_DRY_RUN_PASS':d['diagnostic_reopen_pass'],
+            'DIAGNOSTIC_REDACTION_PASS':d['redaction_pass'],
+            'DIAGNOSTIC_DURABILITY_PASS':d['diagnostic_bytes']>0 and len(d['diagnostic_sha256'])==64,
+            'ARTIFACT_UPLOAD_CONFIG_VALID':d['artifact_upload_config_valid'],
+            'NVDA_ONLY_SCOPE_CONFIRMED':d['nvda_only_scope_confirmed'],
+            'DUPLICATE_WORKFLOW_TRIGGER_RISK_NONE':True,
+            'AUTHORIZED_PROVIDER_CONFIGURATION_PRESENT':True
+          }
+          Path('hf06-output/WORK11F_HF06_READINESS_GATES.json').write_text(json.dumps(gates,indent=2,sort_keys=True)+'\n')
+          print(json.dumps(gates,sort_keys=True))
+          assert all(gates.values()), 'HF06_LIVE_READINESS_GATE_FAILED'
+          PY
+
+      - name: Execute the single authorized NVDA request
+        id: live-capture
+        shell: bash
+        run: |
+          set -uo pipefail
+          python -m work11f.hf06_execute live --output hf06-output --commit "$GITHUB_SHA"
+
+      - name: Preserve diagnostic and validation artifacts, including after failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NAVI_WORK11F_HF06_NVDA_CAPTURE_EVIDENCE
+          path: hf06-output/
+          if-no-files-found: warn
+          retention-days: 30

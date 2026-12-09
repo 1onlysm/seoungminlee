@@ -51,7 +51,7 @@ REQUIRED_MODULES = (
     "test_foundation", "test_live_provisional", "test_provisional_analytics",
     "test_provisional_pipeline", "test_work11f", "test_work11f_hf01",
     "test_work11f_hf02_diagnostic", "test_work11f_hf03",
-    "test_work11f_hf04_paired_rows", "test_work11f_hf05_evidence_audit",
+    "test_work11f_hf04_paired_rows", "test_work11f_hf05_evidence_audit", "test_work11f_hf06_capture",
 )
 REQUIRED_TESTS = (
     "test_work11f_hf01.Work11FHF01SchemaTests.test_verified_call_route_slug_is_preserved_as_provider_identifier",
@@ -70,6 +70,9 @@ REQUIRED_TESTS = (
     "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_synthetic_fixture_is_not_promoted_to_nvda_evidence",
     "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_internal_key_is_blocked_until_live_components_verified",
     "test_work11f_hf05_evidence_audit.Work11FHF05EvidenceAuditTests.test_next_capture_is_spec_only_and_hf05_makes_no_request",
+    "test_work11f_hf06_capture.Work11FHF06CaptureTests.test_four_metric_state_accounting_distinguishes_absent_null_zero_positive_invalid",
+    "test_work11f_hf06_capture.Work11FHF06CaptureTests.test_paired_row_builds_distinct_internal_call_put_ids",
+    "test_work11f_hf06_capture.Work11FHF06CaptureTests.test_diagnostic_survives_converter_failure",
 )
 
 

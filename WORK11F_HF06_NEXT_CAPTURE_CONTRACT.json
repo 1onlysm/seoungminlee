@@ -1,0 +1,14 @@
+{
+  "mode": "one NVDA request only",
+  "maximum_requests": 1,
+  "retry": false,
+  "pagination_followups": 0,
+  "required_fields": [
+    "c_Volume",
+    "p_Volume",
+    "c_Openinterest",
+    "p_Openinterest"
+  ],
+  "diagnostic_before_conversion": true,
+  "full_response_saved": false
+}

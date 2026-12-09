@@ -1,0 +1,7 @@
+{
+  "status": "NOT_YET_EVALUATED_LIVE_CAPTURE_REQUIRED",
+  "source_commit": "c2fbee94d8363b40a429ad940b5afabff63be94a",
+  "live_request_count": 0,
+  "csv_ready": false,
+  "reason": "No HF06 live response has been captured yet. This file is a baseline readiness record, not market-data evidence."
+}
